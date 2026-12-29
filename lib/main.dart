@@ -150,6 +150,7 @@ class NotificationService {
             _next(nh, nm),
             det,
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
             matchDateTimeComponents: DateTimeComponents.time,
           );
         }
@@ -161,6 +162,7 @@ class NotificationService {
             _next(h, mi),
             det,
             androidScheduleMode: AndroidScheduleMode.exactAllowWhileIdle,
+            uiLocalNotificationDateInterpretation: UILocalNotificationDateInterpretation.absoluteTime,
             matchDateTimeComponents: DateTimeComponents.time,
           );
         }
@@ -450,7 +452,7 @@ class _HomePageState extends State<HomePage> {
       case 'ikindi':
         return Icons.cloud_circle;
       case 'aksam':
-        return Icons.sunset;
+        return Icons.nights_stay;
       case 'yatsi':
         return Icons.bedtime;
       default:
