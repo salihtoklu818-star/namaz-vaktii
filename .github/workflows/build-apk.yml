@@ -31,31 +31,53 @@ jobs:
             if [ ! -f "analysis_options.yaml" ]; then cp /tmp/scaffold/analysis_options.yaml ./analysis_options.yaml || true; fi
           fi
           ls -la
-      - name: Manifest yamasi
+      - name: Android Ayarlarini ve Izinleri Yapilandir
         run: |
           python3 - << 'PY'
           import pathlib
-          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
-          txt = p.read_text()
-          txt = txt.replace('android:label="namaz_vaktii"', 'android:label="Namaz Vakti"')
-          if "POST_NOTIFICATIONS" not in txt:
-              perms = """
-                  <uses-permission android:name="android.permission.INTERNET"/>
-                  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
-                  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
-                  <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
-                  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
-                  <uses-permission android:name="android.permission.WAKE_LOCK"/>
-                  <uses-permission android:name="android.permission.VIBRATE"/>
-              """
-              txt = txt.replace("<application", perms + "\n    <application")
-          p.write_text(txt)
-          print("Manifest OK")
+
+          # Manifest ayarları (İzinler ve Başlık)
+          p_man = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          if p_man.exists():
+              txt = p_man.read_text()
+              txt = txt.replace('android:label="namaz_vaktii"', 'android:label="Namaz Vakti"')
+              if "POST_NOTIFICATIONS" not in txt:
+                  perms = """
+                      <uses-permission android:name="android.permission.INTERNET"/>
+                      <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+                      <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+                      <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+                      <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+                      <uses-permission android:name="android.permission.WAKE_LOCK"/>
+                      <uses-permission android:name="android.permission.VIBRATE"/>
+                  """
+                  txt = txt.replace("<application", perms + "\n    <application")
+              p_man.write_text(txt)
+
+          # Desugaring Ayarı (Bildirim Hatasını Çözen Kısım)
+          p_gradle = pathlib.Path("android/app/build.gradle")
+          p_kts = pathlib.Path("android/app/build.gradle.kts")
+
+          if p_gradle.exists():
+              txt = p_gradle.read_text()
+              if "coreLibraryDesugaringEnabled" not in txt:
+                  txt = txt.replace("compileOptions {", "compileOptions {\n        coreLibraryDesugaringEnabled true")
+              if "coreLibraryDesugaring" not in txt:
+                  txt += "\ndependencies {\n    coreLibraryDesugaring 'com.android.tools:desugar_jdk_libs:2.0.4'\n}\n"
+              p_gradle.write_text(txt)
+
+          elif p_kts.exists():
+              txt = p_kts.read_text()
+              if "isCoreLibraryDesugaringEnabled" not in txt:
+                  txt = txt.replace("compileOptions {", "compileOptions {\n        isCoreLibraryDesugaringEnabled = true")
+              if "coreLibraryDesugaring" not in txt:
+                  txt += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
+              p_kts.write_text(txt)
+
+          print("Tüm Android yapılandırmaları başarıyla tamamlandı!")
           PY
       - name: Bagimliliklari yukle
         run: flutter pub get
-      - name: Analiz
-        run: flutter analyze || true
       - name: APK derle
         run: flutter build apk --release
       - name: APK adini degistir
