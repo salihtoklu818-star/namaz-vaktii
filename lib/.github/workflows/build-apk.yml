@@ -1,0 +1,80 @@
+name: Build APK
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Kodu cek
+        uses: actions/checkout@v4
+      - name: Java kur
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'zulu'
+          java-version: '17'
+      - name: Flutter kur
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+      - run: flutter --version
+      - name: Android klasorunu olustur
+        run: |
+          if [ ! -d "android" ]; then
+            echo "Android scaffold olusturuluyor..."
+            flutter create --org com.namazvakti --project-name namaz_vaktii /tmp/scaffold
+            cp -r /tmp/scaffold/android ./android
+            if [ ! -f "analysis_options.yaml" ]; then cp /tmp/scaffold/analysis_options.yaml ./analysis_options.yaml || true; fi
+          fi
+          ls -la
+      - name: Manifest yamasi
+        run: |
+          python3 - << 'PY'
+          import pathlib
+          p = pathlib.Path("android/app/src/main/AndroidManifest.xml")
+          txt = p.read_text()
+          txt = txt.replace('android:label="namaz_vaktii"', 'android:label="Namaz Vakti"')
+          if "POST_NOTIFICATIONS" not in txt:
+              perms = """
+                  <uses-permission android:name="android.permission.INTERNET"/>
+                  <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+                  <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM"/>
+                  <uses-permission android:name="android.permission.USE_EXACT_ALARM"/>
+                  <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
+                  <uses-permission android:name="android.permission.WAKE_LOCK"/>
+                  <uses-permission android:name="android.permission.VIBRATE"/>
+              """
+              txt = txt.replace("<application", perms + "\n    <application")
+          p.write_text(txt)
+          print("Manifest OK")
+          PY
+      - name: Bagimliliklari yukle
+        run: flutter pub get
+      - name: Analiz
+        run: flutter analyze || true
+      - name: APK derle
+        run: flutter build apk --release
+      - name: APK adini degistir
+        run: mv build/app/outputs/flutter/app-release.apk namaz-vakti-v1.0.0.apk
+      - name: Artifact yukle
+        uses: actions/upload-artifact@v4
+        with:
+          name: namaz-vakti-apk
+          path: namaz-vakti-v1.0.0.apk
+      - name: Release olustur
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.0-${{ github.run_number }}
+          name: "Namaz Vakti v1.0.0"
+          body: |
+            Namaz Vakti v1.0.0
+            - Diyanet yontemi ile vakitler
+            - Canli sayac
+            - Hatirlatma bildirimleri
+          files: namaz-vakti-v1.0.0.apk
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
