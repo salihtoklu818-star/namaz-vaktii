@@ -36,7 +36,6 @@ jobs:
           python3 - << 'PY'
           import pathlib
 
-          # Manifest ayarları (İzinler ve Başlık)
           p_man = pathlib.Path("android/app/src/main/AndroidManifest.xml")
           if p_man.exists():
               txt = p_man.read_text()
@@ -54,7 +53,6 @@ jobs:
                   txt = txt.replace("<application", perms + "\n    <application")
               p_man.write_text(txt)
 
-          # Desugaring Ayarı (Bildirim Hatasını Çözen Kısım)
           p_gradle = pathlib.Path("android/app/build.gradle")
           p_kts = pathlib.Path("android/app/build.gradle.kts")
 
@@ -74,14 +72,18 @@ jobs:
                   txt += '\ndependencies {\n    coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.0.4")\n}\n'
               p_kts.write_text(txt)
 
-          print("Tüm Android yapılandırmaları başarıyla tamamlandı!")
+          print("Yapilandirma tamam!")
           PY
       - name: Bagimliliklari yukle
         run: flutter pub get
       - name: APK derle
         run: flutter build apk --release
       - name: APK adini degistir
-        run: mv build/app/outputs/flutter/app-release.apk namaz-vakti-v1.0.0.apk
+        run: |
+          APK_DOSYASI=$(find build/app/outputs -name "*.apk" -type f | head -n 1)
+          echo "Bulunan APK: $APK_DOSYASI"
+          cp "$APK_DOSYASI" namaz-vakti-v1.0.0.apk
+          ls -lh namaz-vakti-v1.0.0.apk
       - name: Artifact yukle
         uses: actions/upload-artifact@v4
         with:
